@@ -11,7 +11,7 @@ class Notepad:
         self.current_file_path = None
 
         # 스크롤 가능한 텍스트 위젯 생성
-        self.text_area = scrolledtext.ScrolledText(self.root, wrap=tk.WORD)
+        self.text_area = scrolledtext.ScrolledText(self.root, wrap=tk.WORD, undo=True)
         self.text_area.pack(padx=10, pady=10, fill=tk.BOTH, expand=True)
 
         # 메뉴바 생성
@@ -21,7 +21,7 @@ class Notepad:
         self.text_area.insert(tk.INSERT, "메모장을 만들어봐요")
 
     def create_menu(self):
-        """메뉴바와 파일 메뉴를 생성합니다."""
+        """메뉴바와 파일, 편집 메뉴를 생성합니다."""
         menubar = tk.Menu(self.root)
         
         # 파일 메뉴
@@ -35,13 +35,29 @@ class Notepad:
         
         menubar.add_cascade(label="파일", menu=file_menu)
         
+        # 편집 메뉴
+        edit_menu = tk.Menu(menubar, tearoff=0)
+        edit_menu.add_command(label="실행 취소", command=self.text_area.edit_undo)
+        edit_menu.add_command(label="다시 실행", command=self.text_area.edit_redo)
+        edit_menu.add_separator()
+        edit_menu.add_command(label="잘라내기", command=self.cut_text)
+        edit_menu.add_command(label="복사", command=self.copy_text)
+        edit_menu.add_command(label="붙여넣기", command=self.paste_text)
+        edit_menu.add_separator()
+        edit_menu.add_command(label="모두 선택", command=self.select_all)
+        menubar.add_cascade(label="편집", menu=edit_menu)
+
         self.root.config(menu=menubar)
 
     def new_file(self):
         """텍스트 영역을 비우고 새 파일 상태로 만듭니다."""
+        if len(self.text_area.get('1.0', tk.END+'-1c')) > 0:
+            if messagebox.askyesno("저장 확인", "변경 내용을 저장하시겠습니까?"):
+                self.save_file()
         self.text_area.delete(1.0, tk.END)
         self.current_file_path = None
         self.root.title("메모장 - 새 파일")
+        self.text_area.edit_reset() # 실행 취소/다시 실행 스택 초기화
 
     def open_file(self):
         """파일을 열어 텍스트 영역에 표시합니다."""
@@ -58,6 +74,7 @@ class Notepad:
                 self.text_area.insert(tk.INSERT, file.read())
             self.current_file_path = file_path
             self.root.title(f"메모장 - {file_path}")
+            self.text_area.edit_reset() # 실행 취소/다시 실행 스택 초기화
         except Exception as e:
             messagebox.showerror("오류", f"파일을 여는 중 오류가 발생했습니다: {e}")
 
@@ -89,6 +106,25 @@ class Notepad:
             self.root.title(f"메모장 - {file_path}")
         except Exception as e:
             messagebox.showerror("오류", f"파일을 저장하는 중 오류가 발생했습니다: {e}")
+
+    def cut_text(self):
+        """선택된 텍스트를 잘라냅니다."""
+        self.text_area.event_generate("<<Cut>>")
+
+    def copy_text(self):
+        """선택된 텍스트를 복사합니다."""
+        self.text_area.event_generate("<<Copy>>")
+
+    def paste_text(self):
+        """클립보드의 텍스트를 붙여넣습니다."""
+        self.text_area.event_generate("<<Paste>>")
+
+    def select_all(self):
+        """모든 텍스트를 선택합니다."""
+        self.text_area.tag_add(tk.SEL, "1.0", tk.END)
+        self.text_area.mark_set(tk.INSERT, "1.0")
+        self.text_area.see(tk.INSERT)
+        return 'break' # 다른 바인딩이 실행되지 않도록 함
 
     def exit_app(self):
         """애플리케이션을 종료합니다."""
